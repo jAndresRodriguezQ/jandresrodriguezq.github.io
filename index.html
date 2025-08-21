@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Juego de Preguntas</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 min-h-screen flex items-center justify-center">
+
+  <div id="app" class="w-full max-w-2xl p-6 bg-white rounded-2xl shadow-2xl text-center">
+    
+    <!-- Pantalla de inicio con el póster -->
+    <div id="start-screen">
+      <img src="poster.jpg" alt="Poster del juego" class="mb-6 w-96 rounded-xl shadow-lg mx-auto">
+      <h1 class="text-3xl font-bold text-gray-800 mb-4">Juego de Preguntas</h1>
+      <button onclick="startGame()" class="px-6 py-3 bg-indigo-600 text-white font-semibold rounded-xl shadow-lg hover:bg-indigo-800 transition">Play</button>
+    </div>
+
+    <!-- Contenedor del juego -->
+    <div id="game-screen" class="hidden">
+      <div class="flex justify-between items-center mb-4">
+        <div id="timer" class="text-lg font-bold text-red-500">⏱️ 30</div>
+        <div id="score" class="text-lg font-bold text-green-600">⭐ Score: 0</div>
+        <button onclick="toggleSound()" class="px-3 py-1 bg-gray-700 text-white rounded">🔊</button>
+      </div>
+
+      <h2 id="question" class="text-2xl font-semibold text-gray-800 mb-6"></h2>
+      <div id="options" class="grid grid-cols-2 gap-4"></div>
+    </div>
+
+    <!-- Pantalla final -->
+    <div id="end-screen" class="hidden">
+      <h2 class="text-2xl font-bold text-gray-800 mb-4">🎉 Game Over!</h2>
+      <p id="final-score" class="text-lg mb-4"></p>
+      <div id="wrong-answers" class="text-left mb-4"></div>
+      <button onclick="restartGame()" class="px-6 py-3 bg-indigo-600 text-white font-semibold rounded-xl shadow-lg hover:bg-indigo-800 transition">Play Again</button>
+    </div>
+  </div>
+
+  <script>
+    const questions = [
+    {
+        question: "Un tren viaja a 60 km/h. ¿Cuánto tiempo tardará en recorrer 180 km?",
+        options: ["2 horas", "3 horas", "4 horas", "5 horas"],
+        answer: "3 horas"
+    },
+    {
+        question: "Encuentra el número que falta: 3, 9, 27, 81, ?",
+        options: ["108", "162", "243", "324"],
+        answer: "243"
+    },
+    {
+        question: "En una tienda hacen 50% de descuento y $20.000 adicionales. Si se paga $140.000, ¿cuál es el precio regular?",
+        options: ["$320.000", "$340.000", "$280.000", "$300.000"],
+        answer: "$320.000"
+    },
+    {
+        question: "Un reloj marca las 6:00. ¿Qué ángulo forman la manecilla de la hora y la de los minutos?",
+        options: ["90°", "120°", "150°", "180°"],
+        answer: "180°"
+    },
+    {
+        question: "¿Cuál es la siguiente letra en la secuencia: A, C, F, J, O, ?",
+        options: ["S", "T", "U", "V"],
+        answer: "T"
+    },
+    {
+        question: "Si todas las rosas son flores y algunas flores se marchitan rápido, ¿qué conclusión es cierta? ",
+        options: ["Todas las rosas se marchitan rápido.", "Algunas flores no son rosas.", "Ninguna flor es rosa.", "Todas las flores son rosas."],
+        answer: "Algunas flores no son rosas."
+    },
+    {
+        question: "Si mañana es dos días antes del jueves, ¿qué día es hoy?",
+        options: ["Domingo", "Lunes", "Martes", "Miércoles"],
+        answer: "Lunes"
+    },
+    {
+        question: "Si 2 = 6, 3 = 12, 4 = 20, entonces 5 = ?",
+        options: ["25", "30", "35", "40"],
+        answer: "30"
+    },
+    {
+        question: "Si MONDAY está codificado como 135246, ¿cuál es el código para SUNDAY?",
+        options: ["651246", "631246", "635246", "631245"],
+        answer: "635246"
+    },
+    {
+        question: "Un rectángulo mide 12×5. Si se duplica solo el largo, ¿cómo cambia el área?",
+        options: ["No cambia", "Se duplica", "Se triplica", "Se cuadruplica"],
+        answer: "Se duplica"
+    }
+];
+
+  let currentQuestion = 0;
+  let score = 0;
+  let wrongAnswers = [];
+  let timer = 30;
+  let countdown;
+  let soundEnabled = true;
+
+  // 🎵 Crear sonidos una sola vez
+  const correctSound = new Audio("https://actions.google.com/sounds/v1/cartoon/wood_plank_flicks.ogg");
+  const wrongSound = new Audio("https://actions.google.com/sounds/v1/cartoon/clang_and_wobble.ogg");
+
+  const startScreen = document.getElementById("start-screen");
+  const gameScreen = document.getElementById("game-screen");
+  const endScreen = document.getElementById("end-screen");
+  const questionEl = document.getElementById("question");
+  const optionsEl = document.getElementById("options");
+  const scoreEl = document.getElementById("score");
+  const timerEl = document.getElementById("timer");
+  const finalScoreEl = document.getElementById("final-score");
+  const wrongAnswersEl = document.getElementById("wrong-answers");
+
+  function startGame() {
+    startScreen.classList.add("hidden");
+    gameScreen.classList.remove("hidden");
+    currentQuestion = 0;
+    score = 0;
+    wrongAnswers = [];
+    timer = 30;
+    updateScore();
+    showQuestion();
+    startTimer();
+  }
+
+  function showQuestion() {
+    if (currentQuestion >= questions.length) {
+      endGame();
+      return;
+    }
+
+    const q = questions[currentQuestion];
+    questionEl.textContent = q.question;
+    optionsEl.innerHTML = "";
+    q.options.forEach(option => {
+      const btn = document.createElement("button");
+      btn.textContent = option;
+      btn.className = "px-4 py-2 bg-indigo-500 text-white rounded-xl shadow hover:bg-indigo-700 transition";
+      btn.onclick = () => selectAnswer(option, q.answer);
+      optionsEl.appendChild(btn);
+    });
+  }
+
+  function selectAnswer(selected, correct) {
+    if (selected === correct) {
+      score++;
+      playSound("correct");
+    } else {
+      wrongAnswers.push({ q: questions[currentQuestion].question, chosen: selected, correct });
+      playSound("wrong");
+    }
+    updateScore();
+    currentQuestion++;
+    showQuestion();
+  }
+
+  function updateScore() {
+    scoreEl.textContent = `⭐ Score: ${score}`;
+  }
+
+  function startTimer() {
+    clearInterval(countdown);
+    countdown = setInterval(() => {
+      timer--;
+      timerEl.textContent = `⏱️ ${timer}`;
+      if (timer <= 0) {
+        clearInterval(countdown);
+        endGame();
+      }
+    }, 1000);
+  }
+
+  function endGame() {
+    clearInterval(countdown);
+    gameScreen.classList.add("hidden");
+    endScreen.classList.remove("hidden");
+    finalScoreEl.textContent = `You got ${score}/${questions.length} correct.`;
+    
+    if (wrongAnswers.length > 0) {
+      wrongAnswersEl.innerHTML = "<h3 class='font-bold mb-2'>❌ Wrong Answers:</h3>";
+      wrongAnswers.forEach(item => {
+        wrongAnswersEl.innerHTML += `<p><b>Q:</b> ${item.q}<br><b>Your answer:</b> ${item.chosen} | <b>Correct:</b> ${item.correct}</p><br>`;
+      });
+    } else {
+      wrongAnswersEl.innerHTML = "<p class='text-green-600 font-bold'>Perfect! 🎯 All correct!</p>";
+    }
+  }
+
+  function restartGame() {
+    endScreen.classList.add("hidden");
+    startScreen.classList.remove("hidden");
+  }
+
+  // ✅ FIX sonido: solo reproducir si está activado
+  function playSound(type) {
+    if (!soundEnabled) return;
+    if (type === "correct") {
+      correctSound.currentTime = 0;
+      correctSound.play();
+    } else {
+      wrongSound.currentTime = 0;
+      wrongSound.play();
+    }
+  }
+
+  function toggleSound() {
+    soundEnabled = !soundEnabled;
+    alert(soundEnabled ? "🔊 Sound ON" : "🔇 Sound OFF");
+  }
+</script>
